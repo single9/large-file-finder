@@ -287,64 +287,77 @@ fn has_extension(path: &Path, extensions: &[String]) -> bool {
 }
 
 #[cfg(unix)]
-fn disk_size(metadata: &Metadata) -> u64 {
+pub(crate) fn disk_size(metadata: &Metadata) -> u64 {
     use std::os::unix::fs::MetadataExt;
     metadata.blocks().saturating_mul(512)
 }
 
 #[cfg(not(unix))]
-fn disk_size(metadata: &Metadata) -> u64 {
+pub(crate) fn disk_size(metadata: &Metadata) -> u64 {
     metadata.len()
 }
 
 /// Recognises files that were already counted under another name.
 #[derive(Default)]
-struct SeenFiles {
-    #[cfg_attr(not(unix), allow(dead_code))]
+pub(crate) struct SeenFiles {
     ids: HashSet<(u64, u64)>,
 }
 
 impl SeenFiles {
     /// Returns `true` the first time a file is seen. A file is only remembered if it can turn up
-    /// again: through another hard link, or through any symlink when those are followed.
-    #[cfg(unix)]
-    fn first_visit(&mut self, metadata: &Metadata, follow_links: bool) -> bool {
-        use std::os::unix::fs::MetadataExt;
-        if metadata.nlink() <= 1 && !follow_links {
-            return true;
-        }
-        self.ids.insert((metadata.dev(), metadata.ino()))
+    /// again.
+    pub(crate) fn first_visit(&mut self, metadata: &Metadata, follow_links: bool) -> bool {
+        repeatable_id(metadata, follow_links).is_none_or(|id| self.ids.insert(id))
     }
+}
 
-    #[cfg(not(unix))]
-    fn first_visit(&mut self, _metadata: &Metadata, _follow_links: bool) -> bool {
-        true
-    }
+/// Identifies a file that can turn up again under another name: through another hard link, or
+/// through any symlink when those are followed.
+#[cfg(unix)]
+pub(crate) fn repeatable_id(metadata: &Metadata, follow_links: bool) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    (metadata.nlink() > 1 || follow_links).then(|| (metadata.dev(), metadata.ino()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn repeatable_id(_metadata: &Metadata, _follow_links: bool) -> Option<(u64, u64)> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+const PSEUDO_FS: [&str; 4] = ["proc", "sys", "dev", "run"];
+
+/// Whether the canonical path `target` is in /proc, /sys, /dev or /run while `root` is not.
+#[cfg(target_os = "linux")]
+pub(crate) fn is_pseudo_fs_outside(root: &Path, target: &Path) -> bool {
+    PSEUDO_FS.iter().any(|name| {
+        let pseudo = Path::new("/").join(name);
+        target.starts_with(&pseudo) && !root.starts_with(&pseudo)
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn is_pseudo_fs_outside(_root: &Path, _target: &Path) -> bool {
+    false
 }
 
 /// Whether `entry` leads from a normal root into /proc, /sys, /dev or /run.
 #[cfg(target_os = "linux")]
-fn enters_pseudo_fs(root: &Path, entry: &DirEntry, follow_links: bool) -> bool {
-    const NAMES: [&str; 4] = ["proc", "sys", "dev", "run"];
-    let named_like_one = || NAMES.iter().any(|name| entry.file_name() == *name);
+pub(crate) fn enters_pseudo_fs(root: &Path, entry: &DirEntry, follow_links: bool) -> bool {
+    let named_like_one = || PSEUDO_FS.iter().any(|name| entry.file_name() == *name);
 
     if entry.depth() == 1 && root == Path::new("/") {
         return named_like_one();
     }
     if follow_links && (entry.path_is_symlink() || named_like_one()) {
-        let Ok(target) = entry.path().canonicalize() else {
-            return false;
-        };
-        return NAMES.iter().any(|name| {
-            let pseudo = Path::new("/").join(name);
-            target.starts_with(&pseudo) && !root.starts_with(&pseudo)
-        });
+        let target = entry.path().canonicalize();
+        return target.is_ok_and(|target| is_pseudo_fs_outside(root, &target));
     }
     false
 }
 
 #[cfg(not(target_os = "linux"))]
-fn enters_pseudo_fs(_root: &Path, _entry: &DirEntry, _follow_links: bool) -> bool {
+pub(crate) fn enters_pseudo_fs(_root: &Path, _entry: &DirEntry, _follow_links: bool) -> bool {
     false
 }
 

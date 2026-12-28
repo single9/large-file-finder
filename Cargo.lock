@@ -508,9 +508,11 @@ dependencies = [
  "humansize",
  "jiff",
  "ratatui",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-width",
  "walkdir",
 ]
 

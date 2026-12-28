@@ -21,7 +21,7 @@ pub(crate) use size::parse_size;
 const REPORT: &str = "Report (each implies --list)";
 const FILTER: &str = "Filters (all but --min-size imply --list)";
 const OUTPUT: &str = "Output (all but --limit imply --list)";
-const WALK: &str = "Scanning";
+const WALK: &str = "Scanning (reports and the interactive explorer)";
 
 const EXAMPLES: &str = "\
 Examples:
@@ -122,7 +122,7 @@ struct Args {
     #[arg(long, help_heading = WALK)]
     follow_links: bool,
 
-    /// Do not cross into other file systems (implies --list)
+    /// Do not cross into other file systems
     #[arg(short = 'x', long, help_heading = WALK)]
     one_file_system: bool,
 }
@@ -143,7 +143,6 @@ impl Args {
             || self.bytes
             || self.json
             || self.color.is_some()
-            || self.one_file_system
     }
 
     fn kind(&self) -> ReportKind {
@@ -205,6 +204,7 @@ fn main() -> ExitCode {
             root: args.path,
             min_size: args.min_size,
             follow_links: args.follow_links,
+            one_file_system: args.one_file_system,
         };
         if let Err(err) = tui::run(opts) {
             return fail(err, 1);
@@ -291,14 +291,21 @@ mod tests {
                 .wants_report()
         };
         assert!(!wants(&[]));
-        assert!(!wants(&["-s", "10M", "-n", "5", "--follow-links", "/tmp"]));
+        assert!(!wants(&[
+            "-s",
+            "10M",
+            "-n",
+            "5",
+            "--follow-links",
+            "-x",
+            "/tmp"
+        ]));
         for args in [
             &["--list"][..],
             &["--dirs"],
             &["--types"],
             &["--json"],
             &["-l"],
-            &["-x"],
             &["-e", "rs"],
             &["-d", "1"],
             &["--sort", "size"],
