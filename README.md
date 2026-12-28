@@ -191,4 +191,4 @@ cargo clippy  # lint
 cargo fmt     # format
 ```
 
-See `CLAUDE.md` for architecture notes.
+See `AGENTS.md` for the rules and architecture notes that contributors and coding agents follow.
