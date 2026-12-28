@@ -67,7 +67,7 @@ any case. Durations are a whole number and `h`, `d`, `w`, `m` (months of 30 days
 | Flag | Report | Description |
 | --- | --- | --- |
 | `--follow-links` | | Follow symlinks |
-| `-x, --one-file-system` | yes | Do not cross into other file systems |
+| `-x, --one-file-system` | | Do not cross into other file systems |
 
 ### Examples
 
@@ -97,44 +97,83 @@ lff --dirs --json . | jq -r '.entries[] | select(.size > 1e9) | .path'
 
 ## Interactive explorer
 
-Directory sizes are computed on background threads so the UI never blocks, even on
-huge directory trees — a spinner in the header shows when scanning is still in
-progress. Entries you can't read (permission denied) are shown, not hidden, marked
-"no access"; directories with some unreadable descendants show a lower-bound size
-with a `+` suffix.
+Files and folders are listed together, largest first, each with its share of the
+current folder, its age and its size. Folder sizes are computed on background threads:
+the folder on screen is scanned first and shows a running total, and going into a folder
+that has already been scanned is instant.
+
+Nothing is silently left out:
+
+- `no access`: the entry can't be read.
+- `12 GB+`: parts of the folder can't be read, so the size is a lower bound.
+- `12 GB…`: still being scanned.
+- `skipped`: `/proc`, `/sys`, `/dev` and `/run` on Linux, which hold no real disk usage,
+  and other file systems with `-x`. You can still open them.
+
+A file with several hard links counts once towards every total, as in the reports, so a
+folder can be smaller than the sum of its entries.
+
+A minimum size only hides entries whose size is known to be smaller.
+
+The header shows the path, the total of the current folder, free disk space (Linux and
+macOS) and the active sort order and filters. Colours are turned off when `NO_COLOR` is
+set.
 
 ### Keyboard shortcuts
 
 | Keys | Action |
 | --- | --- |
 | `↑/↓`, `j/k` | Move |
-| `→`, `enter`, `l` | Open directory |
-| `←`, `backspace`, `h` | Go up / back |
-| `g` | Go to path |
+| `PgUp/PgDn`, `Ctrl-U/Ctrl-D` | Move by a page / half a page |
+| `Home`, `End` or `G` | First / last entry |
+| `→`, `enter`, `l` | Open directory (on a file: show details) |
+| `←`, `backspace`, `h` | Go up |
+| `g` | Go to path (`Tab` completes, `~` is your home directory) |
+| `f` | List the 200 largest files anywhere below the current directory |
+| `o` | Open the folder containing the current entry (from `f` or the cache cleaner) |
 | `/` | Filter by name |
-| `m` | Filter by minimum size |
-| `space` | Select — persists as you navigate, so you can pick items across multiple folders |
-| `d`, `delete` | Review everything selected (across all folders) in one screen, then delete on confirmation |
-| `s` | Cycle sort (size ↓, size ↑, name) |
-| `r` | Refresh |
+| `m` | Filter by minimum size (empty clears it) |
+| `s` / `S` | Next sort order (size, name, modified) / reverse it |
+| `t` | List directories first |
+| `i` | Details: full path, size on disk, item count, modified time, permissions |
+| `space` | Select and move down; the selection is kept across folders |
+| `a` / `u` | Select or deselect everything shown / clear the selection |
+| `v` | View the selection and remove items from it |
+| `d`, `delete` | Review the selection (or the current entry), then delete it with `y` |
+| `e` | Show what could not be deleted, and why |
 | `c` | Clean caches & temp files |
-| `?` | Toggle the full shortcut help |
-| `q`, `esc` | Quit / back |
+| `D` | List drives (Windows) |
+| `r` | Rescan |
+| `?` | Show all shortcuts |
+| `esc` | Back out one step: overlay, filter, then view |
+| `q`, `Ctrl-C` | Quit (`q` asks first if something is selected) |
+
+The mouse works too: wheel to move, click to put the cursor on an entry, double click to
+open it. Most terminals still let you select text while holding `Shift`.
+
+### Deleting
+
+Deletion is permanent; nothing goes to a trash folder. `d` opens a scrollable list with
+the full path and size of every item, and only `y` deletes them. Items inside a folder
+that is also selected are listed and counted once, as part of that folder. Deletion runs
+in the background, and symlinks are removed without touching what they point to.
+
+The home directory, everything above it, and system directories such as `/usr`, `/etc`,
+`/Library`, `C:\Windows` or `C:\Program Files` can't be deleted.
 
 ### Cleaning caches and temp files
 
 Press `c` to open the cache cleaner, then pick a category:
 
-- **AI Caches** — model/tool caches such as Hugging Face hub, PyTorch hub, Ollama,
+- **AI caches**: model and tool caches such as Hugging Face hub, PyTorch hub, Ollama,
   Whisper, LM Studio, and known AI-assisted editor/desktop app caches.
-- **System Caches** — OS-level caches and temp directories (e.g. `~/Library/Caches`
-  and `~/Library/Logs` on macOS, `~/.cache` and `/var/tmp` on Linux, `%TEMP%` and
-  the Windows internet cache on Windows).
+- **System caches**: shared cache and temp directories (`~/Library/Caches` and
+  `~/Library/Logs` on macOS, `~/.cache` and `/var/tmp` on Linux, `%TEMP%` and the Windows
+  internet cache on Windows). These are emptied, but the directory itself is kept. Entries
+  that can't be removed are skipped and listed under `e`.
 
-Only locations that actually exist on disk are listed. Selection, review, and
-delete-with-confirmation work exactly like browsing normal files — nothing is
-removed without an explicit `y` confirmation. Deletion runs in the background with
-a live progress indicator, so removing a large folder doesn't freeze the UI.
+Only locations that exist on disk are listed. Selecting, reviewing and confirming work
+exactly like in the explorer.
 
 ## Platform support
 
