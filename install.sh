@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the latest release of lff on Linux (x86_64, glibc 2.34+) or macOS.
+# Installs the latest release of lff on Linux or macOS (x86_64 or ARM64).
 #
 #   curl -fsSL https://raw.githubusercontent.com/single9/large-file-finder/main/install.sh | sh
 #
@@ -30,7 +30,8 @@ detect_target() {
         arch=arm64
     fi
     case "$os $arch" in
-        'Linux x86_64' | 'Linux amd64') echo x86_64-unknown-linux-gnu ;;
+        'Linux x86_64' | 'Linux amd64') echo x86_64-unknown-linux-musl ;;
+        'Linux aarch64' | 'Linux arm64') echo aarch64-unknown-linux-musl ;;
         'Darwin arm64') echo aarch64-apple-darwin ;;
         'Darwin x86_64') echo x86_64-apple-darwin ;;
         MINGW* | MSYS* | CYGWIN*) die "on Windows, download the .zip from $REPO_URL/releases/latest" ;;
@@ -59,6 +60,10 @@ main() {
     dir=${LFF_INSTALL_DIR:-${HOME:?}/.local/bin}
     target=$(detect_target)
     tag=$(find_tag)
+    # Releases up to 0.2.0 have a glibc build for x86_64 Linux, and none for ARM.
+    case "$tag $target" in
+        v0.[01].*' x86_64-unknown-linux-musl' | 'v0.2.0 x86_64-unknown-linux-musl') target=x86_64-unknown-linux-gnu ;;
+    esac
     name=lff-$tag-$target
 
     staged=

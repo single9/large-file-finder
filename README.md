@@ -6,7 +6,7 @@ and AI/system caches — with a review-and-confirm step before anything is delet
 
 ## Install
 
-**Linux (x86_64, glibc 2.34 or newer) and macOS**
+**Linux and macOS** (x86_64 and ARM64)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/single9/large-file-finder/main/install.sh | sh
@@ -17,7 +17,7 @@ for example:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/single9/large-file-finder/main/install.sh |
-  LFF_INSTALL_DIR=~/bin LFF_VERSION=0.2.0 sh
+  LFF_INSTALL_DIR=~/bin LFF_VERSION=0.2.1 sh
 ```
 
 **Windows**
@@ -196,8 +196,8 @@ exactly like in the explorer.
 
 ## Platform support
 
-Tested on macOS; the cache catalog and path handling also cover Linux and Windows
-conventions. Unsupported or missing paths are simply skipped rather than causing
+CI runs the tests on Linux (x86_64 and ARM64), macOS and Windows. The Linux release binaries are
+static and run on any distribution. The cache catalog covers the conventions of all three systems. Unsupported or missing paths are simply skipped rather than causing
 errors.
 
 ## Development
