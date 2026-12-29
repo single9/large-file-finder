@@ -524,11 +524,17 @@ fn deletes_exactly_what_was_reviewed_and_updates_all_sizes() {
         "{screen}"
     );
     #[cfg(unix)]
-    for name in ["gone", "file"] {
-        assert!(
-            screen.contains(top.join(name).to_str().unwrap()),
-            "{screen}"
-        );
+    {
+        // Long paths wrap (macOS has a long temp directory), so join them again.
+        let review: String = screen
+            .lines()
+            .filter_map(|line| line.split('│').nth(2))
+            .filter_map(|line| line.trim_start_matches([' ', '▸']).split("  ").next())
+            .collect();
+        for name in ["gone", "file"] {
+            let path = top.join(name);
+            assert!(review.contains(path.to_str().unwrap()), "{screen}");
+        }
     }
     keys(&mut app, "y");
     settle(&mut app);
