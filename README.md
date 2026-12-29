@@ -6,13 +6,32 @@ and AI/system caches — with a review-and-confirm step before anything is delet
 
 ## Install
 
-Requires the Rust toolchain (`cargo`).
+**Linux (x86_64, glibc 2.34 or newer) and macOS**
 
 ```sh
-cargo install --path .
+curl -fsSL https://raw.githubusercontent.com/single9/large-file-finder/main/install.sh | sh
 ```
 
-This installs the `lff` binary to `~/.cargo/bin`.
+This installs the latest release to `~/.local/bin`; run it again to update. Two variables change that,
+for example:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/single9/large-file-finder/main/install.sh |
+  LFF_INSTALL_DIR=~/bin LFF_VERSION=0.2.0 sh
+```
+
+**Windows**
+
+Download the `.zip` from the [latest release](https://github.com/single9/large-file-finder/releases/latest)
+and put `lff.exe` in a folder on your `PATH`.
+
+**From source** (any platform, requires the Rust toolchain)
+
+```sh
+cargo install --locked --git https://github.com/single9/large-file-finder
+```
+
+This installs to `~/.cargo/bin`. In a clone of the repository, use `cargo install --locked --path .`.
 
 ## Usage
 
